@@ -125,9 +125,13 @@ pub(super) struct Editing {
     selected: Option<usize>,
     gesture: Option<Gesture>,
     editing: Option<TextSession>,
-    // Only changes to annotation pixels require compositing again. Crop,
-    // selection, and caret changes are painted by the window as overlays.
+    /// Only changes to annotation pixels require compositing again. Crop,
+    /// selection, caret, and lifted-annotation changes are painted by the
+    /// window as overlays.
     preview_dirty: bool,
+    /// The lifted annotation the current preview leaves out; lifting or
+    /// landing one recomposites.
+    preview_lifted: Option<usize>,
 }
 
 impl Editing {
@@ -144,6 +148,7 @@ impl Editing {
             gesture: None,
             editing: None,
             preview_dirty: false,
+            preview_lifted: None,
         }
     }
 
@@ -195,10 +200,28 @@ impl Editing {
     }
 
     pub fn take_preview(&mut self) -> Option<RgbaImage> {
-        if !std::mem::take(&mut self.preview_dirty) {
+        let lifted = self.lifted();
+        let dirty = std::mem::take(&mut self.preview_dirty);
+        if lifted == self.preview_lifted && (lifted.is_some() || !dirty) {
             return None;
         }
-        Some(self.renderer.composite(&self.doc))
+        self.preview_lifted = lifted;
+        Some(self.renderer.composite_except(&self.doc, lifted))
+    }
+
+    /// The annotation a started move or resize has lifted out of the preview,
+    /// so each pointer move repaints it live instead of compositing the whole
+    /// image again. Text has no live painter, so it stays in the preview.
+    fn lifted(&self) -> Option<usize> {
+        match &self.gesture {
+            Some(Gesture::Edit {
+                index,
+                original,
+                started: true,
+                ..
+            }) if !matches!(original, Annotation::Text(_)) => Some(*index),
+            _ => None,
+        }
     }
 
     pub fn pointer_down(&mut self, p: Point, view_scale: f32, device_scale: f32, double_click: bool) {
@@ -478,7 +501,7 @@ impl Editing {
     pub fn overlay(&mut self) -> Overlay {
         let live_annotation = match &self.gesture {
             Some(Gesture::Annotation(annotation)) => Some(annotation.clone()),
-            _ => None,
+            _ => self.lifted().map(|i| self.doc.annotations[i].clone()),
         };
         let text = self.text_overlay();
         let selection = self

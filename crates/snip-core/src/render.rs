@@ -42,11 +42,20 @@ impl Renderer {
     /// The screenshot with every annotation painted on, ignoring the crop.
     /// The editor previews this so the user can still adjust the crop.
     pub fn composite(&mut self, doc: &Document) -> RgbaImage {
+        self.composite_except(doc, None)
+    }
+
+    /// The composite without the annotation at `skip`, so the editor can
+    /// paint that one live while it is being moved or resized.
+    pub fn composite_except(&mut self, doc: &Document, skip: Option<usize>) -> RgbaImage {
         let (width, height) = doc.image.dimensions();
         // Screenshots are opaque, so straight RGBA is also valid premultiplied RGBA.
         let size = tiny_skia::IntSize::from_wh(width, height).expect("non-empty image");
         let mut pixmap = Pixmap::from_vec(doc.image.as_raw().clone(), size).expect("RGBA buffer");
-        for annotation in &doc.annotations {
+        for (i, annotation) in doc.annotations.iter().enumerate() {
+            if Some(i) == skip {
+                continue;
+            }
             match annotation {
                 Annotation::Stroke(stroke) => paint_stroke(&mut pixmap, stroke),
                 Annotation::Text(text) => self.paint_text(&mut pixmap, text),

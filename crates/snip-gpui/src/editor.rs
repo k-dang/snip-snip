@@ -1,16 +1,17 @@
 //! The editor window. The preview is the core renderer's own output, uploaded
-//! as a texture after edits, including live moves and resizes, so the preview
-//! and exported image cannot drift apart. New ink, crop, caret, and selection
-//! controls are painted by GPUI on top.
+//! as a texture after edits, so the preview and exported image cannot drift
+//! apart. Ink being drawn, moved, or resized, plus crop, caret, and selection
+//! controls, are painted by GPUI on top until the edit lands.
 
 use std::{cell::Cell, rc::Rc, sync::Arc, time::Instant};
 
 use gpui::{
     App, Bounds, Context, Corners, CursorStyle, ElementInputHandler, FocusHandle, Hsla, KeyDownEvent,
-    ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, Render,
-    RenderImage, TitlebarOptions, Window, WindowBounds, WindowOptions, canvas, div, fill, hsla,
-    linear_color_stop, linear_gradient, outline, point, prelude::*, px, quad, rgb, size,
+    ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, PathStyle,
+    Render, RenderImage, StrokeOptions, TitlebarOptions, Window, WindowBounds, WindowOptions, canvas, div,
+    fill, hsla, linear_color_stop, linear_gradient, outline, point, prelude::*, px, quad, rgb, size,
 };
+use lyon_tessellation::LineCap;
 use snip_core::{Annotation, Color, Point, Rect, RgbaImage, Stroke};
 
 use editing::{Editing, Handle, INK, Overlay as CanvasOverlay, PointerHint, Tool};
@@ -674,18 +675,23 @@ fn paint_handle(window: &mut Window, center: gpui::Point<gpui::Pixels>) {
     window.paint_quad(outline(handle, hsla(0.58, 0.9, 0.45, 1.), Default::default()));
 }
 
-/// The stroke being drawn, painted by GPUI until mouse-up commits it to the
-/// document. Its width is in image pixels, like the committed stroke's.
+/// A stroke being drawn or moved, painted by GPUI until mouse-up returns it to
+/// the composited preview. Its width is in image pixels, like the committed
+/// stroke's.
 fn paint_live_stroke(window: &mut Window, viewport: Viewport, stroke: &Stroke) {
     let points = &stroke.points;
-    let width = px(stroke.width * viewport.scale);
-    let mut path = PathBuilder::stroke(width);
+    // Round caps match the core's ends and draw dots. Joins stay mitered:
+    // round joins multiply vertices past GPUI's u16 limit on long strokes.
+    let style = StrokeOptions::default()
+        .with_line_width(stroke.width * viewport.scale)
+        .with_line_cap(LineCap::Round);
+    let mut path = PathBuilder::stroke(px(0.)).with_style(PathStyle::Stroke(style));
     path.move_to(viewport.to_window(points[0]));
     for p in &points[1..] {
         path.line_to(viewport.to_window(*p));
     }
     if points.len() == 1 {
-        // Degenerate path: nudge so a click shows a dot while held.
+        // Degenerate path: nudge so the round caps paint the dot.
         path.line_to(viewport.to_window(points[0]) + point(px(0.01), px(0.)));
     }
     if let Ok(path) = path.build() {
@@ -693,8 +699,9 @@ fn paint_live_stroke(window: &mut Window, viewport: Viewport, stroke: &Stroke) {
     }
 }
 
-/// Live shapes use the core's geometry and matching butt caps/miter joins.
-/// The committed preview and all exports use the core rasterizer itself.
+/// Shapes being drawn, moved, or resized. Live shapes use the core's geometry
+/// and matching butt caps/miter joins; the composited preview and all exports
+/// use the core rasterizer itself.
 fn paint_live_annotation(window: &mut Window, viewport: Viewport, annotation: &Annotation) {
     match annotation {
         Annotation::Stroke(stroke) => paint_live_stroke(window, viewport, stroke),
@@ -731,6 +738,7 @@ fn paint_live_annotation(window: &mut Window, viewport: Viewport, annotation: &A
                 window.paint_path(path, to_hsla(rectangle.color));
             }
         }
+        // Text is never lifted; see `Editing::lifted`.
         Annotation::Text(_) => {}
     }
 }

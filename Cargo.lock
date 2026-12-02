@@ -5294,6 +5294,7 @@ dependencies = [
  "gpui_platform",
  "image",
  "keyring-core",
+ "lyon_tessellation",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "open",
