@@ -1,4 +1,4 @@
-use snip_core::{Point, RgbaImage};
+use snip_core::{Point, Renderer, RgbaImage};
 
 use super::{Editing, Tool};
 
@@ -55,4 +55,34 @@ fn an_unchanged_shift_arrow_resize_preserves_redo() {
     model.restore_history(false);
     model.restore_history(false);
     assert!(model.document().annotations.is_empty());
+}
+
+#[test]
+fn resizing_an_arrow_composites_only_when_it_lifts_and_lands() {
+    let mut model = Editing::new(RgbaImage::new(320, 200));
+    model.set_tool(Tool::Arrow);
+    drag(&mut model, Point::new(40., 40.), Point::new(200., 100.));
+    select(&mut model, Point::new(120., 70.));
+    model.take_preview();
+
+    model.pointer_down(Point::new(200., 100.), 1., 1., false);
+    model.update_gesture(Point::new(220., 110.), false, 1.);
+    let lifted = model.take_preview().expect("lifting recomposites once");
+    assert!(
+        lifted.pixels().all(|p| p.0 == [0; 4]),
+        "the lifted arrow leaves the preview"
+    );
+    for x in 230..260 {
+        model.update_gesture(Point::new(x as f32, 120.), false, 1.);
+        assert!(model.take_preview().is_none());
+        assert_eq!(
+            model.overlay().live_annotation.as_ref(),
+            model.document().annotations.last()
+        );
+    }
+
+    model.finish_gesture();
+    let landed = model.take_preview().expect("landing recomposites once");
+    assert_eq!(landed, Renderer::new().composite(model.document()));
+    assert!(model.overlay().live_annotation.is_none());
 }

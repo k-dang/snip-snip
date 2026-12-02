@@ -25,6 +25,8 @@ gpui.workspace = true
 gpui_platform.workspace = true
 image.workspace = true
 keyring-core = "1"
+# GPUI's path tessellator; names the round cap GPUI does not re-export.
+lyon_tessellation = "1"
 open = "5"
 unicode-segmentation.workspace = true
 xcap.workspace = true
