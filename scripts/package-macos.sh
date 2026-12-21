@@ -27,7 +27,8 @@ mkdir -p "$app/Contents/MacOS"
 lipo -create -output "$app/Contents/MacOS/snip-snip" "${binaries[@]}"
 cp crates/snip-core/fonts/Inter-LICENSE.txt "$stage/"
 
-# LSUIElement keeps the menu-bar app out of the Dock and app switcher.
+# LSUIElement keeps the menu-bar app out of the Dock and app switcher while it
+# launches; main.rs keeps it out once GPUI sets its own activation policy.
 cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
