@@ -1,4 +1,4 @@
-//! Export outcomes appear as a small toast in the bottom-right corner, above the dock.
+//! Export outcomes appear as a small toast in the bottom-right corner.
 //! Successes fade on their own; errors stay until dismissed or replaced.
 
 use std::time::Duration;

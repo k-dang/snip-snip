@@ -1,5 +1,5 @@
-//! The dock: one row of tools floating over the bottom of the canvas. Secondary
-//! controls open in popovers above it instead of wrapping.
+//! The dock: one row of tools floating over the top of the canvas, under the title
+//! bar. Secondary controls open in popovers below it instead of wrapping.
 
 use gpui::{
     Anchor, App, BoxShadow, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, PathBuilder,
@@ -10,7 +10,7 @@ use gpui::{
 use super::{
     Editor, PALETTE, Tool, WIDTHS,
     theme::{BORDER, EDGE, HOVER, ICON, MUTED, SELECTED, SURFACE, TEXT, accent},
-    to_hsla,
+    title_bar, to_hsla,
     view::ViewPreset,
 };
 
@@ -18,11 +18,12 @@ const BUTTON: f32 = 32.;
 const DOCK_PADDING: f32 = 4.;
 /// Buttons, padding, and the 1px border.
 const DOCK_HEIGHT: f32 = BUTTON + 2. * DOCK_PADDING + 2.;
-pub(super) const DOCK_MARGIN: f32 = 18.;
-/// Space between the dock's edge and what floats above it: toasts and popovers.
-pub(super) const FLOAT_GAP: f32 = 10.;
-/// Canvas inset that keeps the fitted image clear of the dock.
-pub(super) const BOTTOM_INSET: f32 = DOCK_MARGIN + DOCK_HEIGHT + 16.;
+/// The dock's distance from the top of the window, clear of the title bar.
+pub(super) const DOCK_TOP: f32 = title_bar::HEIGHT + 4.;
+/// Space between the dock's edge and its popovers.
+const POPOVER_GAP: f32 = 10.;
+/// Canvas inset that keeps the fitted image clear of the title bar and dock.
+pub(super) const TOP_INSET: f32 = DOCK_TOP + DOCK_HEIGHT;
 const RADIUS: f32 = 10.;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -234,11 +235,11 @@ impl Editor {
             Popup::Zoom => self.zoom_popover(cx).into_any_element(),
             Popup::Export => self.export_popover(cx).into_any_element(),
         };
-        // Popovers open upward from the dock, aligned to their trigger's outer
+        // Popovers open downward from the dock, aligned to their trigger's outer
         // edge. The trigger sits inside the dock's padding and border.
         div()
             .absolute()
-            .top(px(-(FLOAT_GAP + DOCK_PADDING + 1.)))
+            .bottom(px(-(POPOVER_GAP + DOCK_PADDING + 1.)))
             .w_0()
             .h_0()
             .when(popup == Popup::Ink, |d| d.left_0())
@@ -247,9 +248,9 @@ impl Editor {
                 deferred(
                     anchored()
                         .anchor(if popup == Popup::Ink {
-                            Anchor::BottomLeft
+                            Anchor::TopLeft
                         } else {
-                            Anchor::BottomRight
+                            Anchor::TopRight
                         })
                         .snap_to_window_with_margin(px(8.))
                         .child(
