@@ -8,8 +8,9 @@ use std::{cell::Cell, rc::Rc, sync::Arc, time::Instant};
 use gpui::{
     App, Bounds, Context, Corners, CursorStyle, ElementInputHandler, FocusHandle, Hsla, KeyDownEvent,
     ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, PathStyle,
-    Render, RenderImage, StrokeOptions, TitlebarOptions, Window, WindowBounds, WindowOptions, canvas, div,
-    fill, hsla, linear_color_stop, linear_gradient, outline, point, prelude::*, px, quad, rgb, size,
+    Pixels, Render, RenderImage, Size, StrokeOptions, TitlebarOptions, Window, WindowBounds, WindowOptions,
+    canvas, div, fill, hsla, linear_color_stop, linear_gradient, outline, point, prelude::*, px, quad, rgb,
+    size,
 };
 use lyon_tessellation::LineCap;
 use snip_core::{Annotation, Color, Point, Rect, RgbaImage, Stroke};
@@ -42,6 +43,8 @@ const PALETTE: [(&str, Color); 5] = [
 ];
 const WIDTHS: [(&str, f32); 3] = [("Thin", 1.0), ("Medium", 3.0), ("Thick", 6.0)];
 const CANVAS_PADDING: f32 = 16.0;
+/// Room for the dock in one row, and for its tallest popover below it.
+const MIN_WINDOW: Size<Pixels> = size(px(480.), px(344.));
 static VERIFY_VIEW: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
 const HANDLE_SIZE: f32 = 8.0;
 const IMAGE_RADIUS: f32 = 6.0;
@@ -52,18 +55,18 @@ const IMAGE_RADIUS: f32 = 6.0;
 pub fn open(image: RgbaImage, scale: f32, cx: &mut App) {
     let content = size(
         px(image.width() as f32 / scale + 2.0 * CANVAS_PADDING),
-        px(image.height() as f32 / scale + 2.0 * CANVAS_PADDING + title_bar::HEIGHT + toolbar::BOTTOM_INSET),
+        px(image.height() as f32 / scale + 2.0 * CANVAS_PADDING + toolbar::TOP_INSET),
     );
     let max = cx
         .primary_display()
         .map(|d| d.bounds().size)
         .unwrap_or(size(px(1280.), px(800.)));
     let window_size = size(
-        content.width.max(px(480.)).min(max.width * 0.85),
-        content.height.max(px(320.)).min(max.height * 0.85),
+        content.width.max(MIN_WINDOW.width).min(max.width * 0.85),
+        content.height.max(MIN_WINDOW.height).min(max.height * 0.85),
     );
     let options = WindowOptions {
-        window_min_size: Some(size(px(480.), px(320.))),
+        window_min_size: Some(MIN_WINDOW),
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, window_size, cx))),
         titlebar: Some(TitlebarOptions {
             title: Some("snip-snip".into()),
@@ -428,10 +431,9 @@ impl Render for Editor {
                     .flex_1()
                     .min_h_0()
                     .w_full()
-                    // The image fits between the title bar and the dock, but
+                    // The image fits below the title bar and the dock, but
                     // pans and zooms underneath both.
-                    .pt(px(title_bar::HEIGHT))
-                    .pb(px(toolbar::BOTTOM_INSET))
+                    .pt(px(toolbar::TOP_INSET))
                     .overflow_hidden()
                     .cursor(self.cursor)
                     .on_scroll_wheel(cx.listener(Self::on_scroll))
@@ -443,12 +445,13 @@ impl Render for Editor {
                     .child(self.image_canvas(window, cx)),
             )
             .child(title_bar::render(window, cx))
-            .child(self.bottom_overlay(window, cx))
+            .child(self.dock_overlay(window, cx))
+            .children(self.toast_overlay(cx))
     }
 }
 
 impl Editor {
-    /// The image and its live overlays, in the area between the insets.
+    /// The image and its live overlays, in the area below the inset.
     fn image_canvas(&mut self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let preview = self.preview.clone();
         let image_size = self.model.document().image.dimensions();
@@ -514,23 +517,33 @@ impl Editor {
         )
     }
 
-    /// The dock, centered over the bottom of the canvas, with any toast
-    /// right-aligned above it.
-    fn bottom_overlay(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The dock, centered over the top of the canvas.
+    fn dock_overlay(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .absolute()
-            .bottom(px(toolbar::DOCK_MARGIN))
+            .top(px(toolbar::DOCK_TOP))
             .left_0()
             .right_0()
             .px_4()
             .flex()
-            .flex_col()
-            .gap(px(toolbar::FLOAT_GAP))
-            .children(
-                self.toast_pill(cx)
-                    .map(|toast| div().flex().justify_end().child(toast)),
-            )
-            .child(div().flex().justify_center().child(self.dock(window, cx)))
+            .justify_center()
+            .child(self.dock(window, cx))
+    }
+
+    /// Any toast, in the bottom-right corner of the canvas.
+    fn toast_overlay(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let toast = self.toast_pill(cx)?;
+        Some(
+            div()
+                .absolute()
+                .bottom_4()
+                .left_0()
+                .right_0()
+                .px_4()
+                .flex()
+                .justify_end()
+                .child(toast),
+        )
     }
 }
 

@@ -284,7 +284,7 @@ fn toolbar_stays_in_one_row_and_popovers_fit_at_minimum_window_size(cx: &mut Tes
     cx.simulate_keystrokes("c");
     for scale in [1.0, 2.0] {
         cx.simulate_scale_factor_change(scale);
-        cx.simulate_resize(size(px(480.0), px(320.0)));
+        cx.simulate_resize(crate::editor::MIN_WINDOW);
         cx.run_until_parked();
         let bar = cx.debug_bounds("editor-dock").unwrap();
         assert_eq!(bar.size.height, px(42.));
@@ -334,9 +334,9 @@ fn toolbar_stays_in_one_row_and_popovers_fit_at_minimum_window_size(cx: &mut Tes
         ] {
             toolbar(&mut cx, trigger);
             let popup = cx.debug_bounds("toolbar-popover").unwrap();
-            assert!(popup.left() >= px(0.) && popup.right() <= px(480.));
+            assert!(popup.left() >= px(0.) && popup.right() <= crate::editor::MIN_WINDOW.width);
             assert!(
-                popup.top() >= px(0.) && popup.bottom() <= bar.top(),
+                popup.top() >= bar.bottom() && popup.bottom() <= crate::editor::MIN_WINDOW.height,
                 "{trigger}: popup {popup:?}, bar {bar:?}"
             );
             for &label in items {

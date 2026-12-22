@@ -23,7 +23,7 @@ Preconditions: fixture snip with an annotation; canvas points from `layout`.
   `scroll-screen X Y 3` leaves placement unchanged. Check Fit/100% via shortcuts
   and, when dock controls changed, their visible buttons.
 - **Pan.** `drag-screen X1 Y1 X2 Y2 space` moves the view; check both bounds.
-- **Resize.** On Windows, `resize-editor 480 320` changes the client area.
+- **Resize.** On Windows, `resize-editor 480 344` changes the client area.
   Manual zoom retains magnification; Fit responds to the new size.
 - **Editing.** Image-coordinate `drag`/`click` follow the current painted transform.
   Draw or move an annotation at zoom and inspect the resulting geometry.

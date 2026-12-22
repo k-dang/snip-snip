@@ -239,7 +239,12 @@ fn zoomed_and_panned_crop_adjustment_keeps_image_pixel_dimensions_at_both_dpi_sc
         cx.simulate_scale_factor_change(if scale == 1. { 2. } else { 1. });
         cx.run_until_parked();
         let corners = painted_handles(&mut cx);
-        let from = corners[1].center();
+        // Paint order varies with layout, so find the top-right corner by position.
+        let from = corners
+            .iter()
+            .map(|corner| corner.center())
+            .max_by(|a, b| (a.x - a.y).as_f32().total_cmp(&(b.x - b.y).as_f32()))
+            .unwrap();
         // Read the visible corner to click it, but use a specified 20-image-pixel delta.
         let new_logical_scale = if scale == 1. { 2. } else { 4. };
         super::zoom::window_drag(&mut cx, from, from + point(px(20. * new_logical_scale), px(0.)));
