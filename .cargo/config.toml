@@ -1,0 +1,4 @@
+[alias]
+app = "run --release -p snip-gpui"
+dist = "build --release -p snip-gpui"
+lint = "clippy --all-targets"
