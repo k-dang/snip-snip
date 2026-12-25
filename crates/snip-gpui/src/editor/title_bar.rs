@@ -1,12 +1,28 @@
 //! The editor draws its own title bar: a drag strip across the top of the
 //! canvas and, on Windows, the caption buttons. macOS draws its native
-//! traffic lights over the strip.
+//! traffic lights over the strip. The dock shares the row.
 
-use gpui::{App, Div, IntoElement, MouseButton, Window, WindowControlArea, div, prelude::*, px, rgb};
+use gpui::{
+    App, Div, IntoElement, MouseButton, Pixels, Point, Window, WindowControlArea, div, point, prelude::*, px,
+    rgb,
+};
 
 use super::theme::{HOVER, TEXT};
 
-pub(super) const HEIGHT: f32 = 32.;
+pub(super) const HEIGHT: f32 = 58.;
+const CAPTION_WIDTH: f32 = 46.;
+/// Space between the dock and the window's edge or its buttons.
+const GAP: f32 = 8.;
+/// Room the dock leaves on the left, past the macOS traffic lights.
+pub(super) const LEFT_INSET: f32 = if cfg!(target_os = "macos") { 78. + GAP } else { GAP };
+/// Room the dock leaves on the right, past the Windows caption buttons.
+pub(super) const RIGHT_INSET: f32 = if cfg!(windows) {
+    3. * CAPTION_WIDTH + GAP
+} else {
+    GAP
+};
+/// Centers the 14px macOS traffic lights in the strip.
+pub(super) const TRAFFIC_LIGHTS: Point<Pixels> = point(px(18.), px((HEIGHT - 14.) / 2.));
 
 pub(super) fn render(window: &mut Window, cx: &mut App) -> impl IntoElement {
     // macOS: a press on the strip arms the move and the first drag starts it,
@@ -61,7 +77,7 @@ fn captions(window: &Window) -> Div {
             // Blocks the drag strip underneath from claiming the hit test.
             .occlude()
             .window_control_area(area)
-            .w(px(46.))
+            .w(px(CAPTION_WIDTH))
             .h_full()
             .flex()
             .items_center()

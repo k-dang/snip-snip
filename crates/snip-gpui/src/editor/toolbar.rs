@@ -1,5 +1,5 @@
-//! The dock: one row of tools floating over the top of the canvas, under the title
-//! bar. Secondary controls open in popovers below it instead of wrapping.
+//! The dock: one row of tools floating over the top of the canvas, in the title
+//! bar's row. Secondary controls open in popovers below it instead of wrapping.
 
 use gpui::{
     Anchor, App, BoxShadow, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, PathBuilder,
@@ -8,7 +8,7 @@ use gpui::{
 };
 
 use super::{
-    Editor, PALETTE, Tool, WIDTHS,
+    CANVAS_PADDING, Editor, PALETTE, Tool, WIDTHS,
     theme::{BORDER, EDGE, HOVER, ICON, MUTED, SELECTED, SURFACE, TEXT, accent},
     title_bar, to_hsla,
     view::ViewPreset,
@@ -18,12 +18,13 @@ const BUTTON: f32 = 32.;
 const DOCK_PADDING: f32 = 4.;
 /// Buttons, padding, and the 1px border.
 const DOCK_HEIGHT: f32 = BUTTON + 2. * DOCK_PADDING + 2.;
-/// The dock's distance from the top of the window, clear of the title bar.
-pub(super) const DOCK_TOP: f32 = title_bar::HEIGHT + 4.;
+/// The dock's distance from the top of the window, centering it in the title bar.
+pub(super) const DOCK_TOP: f32 = (title_bar::HEIGHT - DOCK_HEIGHT) / 2.;
 /// Space between the dock's edge and its popovers.
 const POPOVER_GAP: f32 = 10.;
-/// Canvas inset that keeps the fitted image clear of the title bar and dock.
-pub(super) const TOP_INSET: f32 = DOCK_TOP + DOCK_HEIGHT;
+/// Canvas inset that, with the canvas padding, starts the fitted image at the title
+/// bar's bottom edge, so the space above and below the dock matches.
+pub(super) const TOP_INSET: f32 = title_bar::HEIGHT - CANVAS_PADDING;
 const RADIUS: f32 = 10.;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -47,7 +48,7 @@ enum Trigger {
 }
 
 impl Editor {
-    pub(super) fn dock(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn dock(&self, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
         let (color, width) = self.displayed_style(window);
         div()
             .id("editor-dock")
@@ -67,7 +68,7 @@ impl Editor {
             .border_1()
             .border_color(rgba(EDGE))
             .shadow(vec![
-                BoxShadow::new(px(0.), px(10.), hsla(0., 0., 0., 0.35)).blur_radius(px(24.)),
+                BoxShadow::new(px(0.), px(2.), hsla(0., 0., 0., 0.35)).blur_radius(px(6.)),
                 BoxShadow::new(px(0.), px(1.), hsla(0., 0., 1., 0.06)).inset(),
             ])
             .children(
