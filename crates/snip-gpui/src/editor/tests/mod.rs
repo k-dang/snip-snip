@@ -288,6 +288,11 @@ fn toolbar_stays_in_one_row_and_popovers_fit_at_minimum_window_size(cx: &mut Tes
         cx.run_until_parked();
         let bar = cx.debug_bounds("editor-dock").unwrap();
         assert_eq!(bar.size.height, px(42.));
+        assert!(
+            bar.left() >= px(super::title_bar::LEFT_INSET)
+                && bar.right() <= crate::editor::MIN_WINDOW.width - px(super::title_bar::RIGHT_INSET),
+            "the dock clears the window's buttons: {bar:?}"
+        );
         let canvas = cx.debug_bounds("editor-canvas").unwrap();
         assert!(canvas.size.height > px(200.));
         let row_y = cx.debug_bounds("Select").unwrap().center().y;

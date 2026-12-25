@@ -43,8 +43,8 @@ const PALETTE: [(&str, Color); 5] = [
 ];
 const WIDTHS: [(&str, f32); 3] = [("Thin", 1.0), ("Medium", 3.0), ("Thick", 6.0)];
 const CANVAS_PADDING: f32 = 16.0;
-/// Room for the dock in one row, and for its tallest popover below it.
-const MIN_WINDOW: Size<Pixels> = size(px(480.), px(344.));
+/// Room for the dock beside the window's buttons, and for its tallest popover below it.
+const MIN_WINDOW: Size<Pixels> = size(px(600.), px(344.));
 static VERIFY_VIEW: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
 const HANDLE_SIZE: f32 = 8.0;
 const IMAGE_RADIUS: f32 = 6.0;
@@ -72,7 +72,7 @@ pub fn open(image: RgbaImage, scale: f32, cx: &mut App) {
             title: Some("snip-snip".into()),
             // The editor draws its own title bar over the canvas.
             appears_transparent: true,
-            ..Default::default()
+            traffic_light_position: Some(title_bar::TRAFFIC_LIGHTS),
         }),
         focus: true,
         ..Default::default()
@@ -431,7 +431,7 @@ impl Render for Editor {
                     .flex_1()
                     .min_h_0()
                     .w_full()
-                    // The image fits below the title bar and the dock, but
+                    // The image fits below the dock in the title bar, but
                     // pans and zooms underneath both.
                     .pt(px(toolbar::TOP_INSET))
                     .overflow_hidden()
@@ -517,17 +517,18 @@ impl Editor {
         )
     }
 
-    /// The dock, centered over the top of the canvas.
+    /// The dock, in the title bar's row: centered in the window, or shifted off
+    /// center where it would otherwise reach the window's buttons.
     fn dock_overlay(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .absolute()
             .top(px(toolbar::DOCK_TOP))
             .left_0()
             .right_0()
-            .px_4()
             .flex()
-            .justify_center()
-            .child(self.dock(window, cx))
+            .child(div().flex_1().min_w(px(title_bar::LEFT_INSET)))
+            .child(self.dock(window, cx).flex_shrink_0())
+            .child(div().flex_1().min_w(px(title_bar::RIGHT_INSET)))
     }
 
     /// Any toast, in the bottom-right corner of the canvas.
