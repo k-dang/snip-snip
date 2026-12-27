@@ -47,7 +47,9 @@ pub fn start(cx: &mut App) {
             window_bounds: Some(overlay_bounds(capture.bounds)),
             titlebar: None,
             focus: true,
-            show: true,
+            // On macOS, simple fullscreen shows the window after positioning it.
+            // Showing it earlier briefly exposes the frame below the menu bar.
+            show: !cfg!(target_os = "macos"),
             kind: WindowKind::PopUp,
             is_movable: false,
             is_resizable: false,
@@ -75,6 +77,8 @@ pub fn start(cx: &mut App) {
     // A window opened from a background app isn't activated, so it gets no
     // keys. One overlay is enough: each one's Esc ends the whole snip.
     if let Some(first) = windows.first() {
+        #[cfg(target_os = "macos")]
+        cx.activate(true);
         first.update(cx, |_, window, _| window.activate_window()).ok();
     }
     cx.set_global(ActiveSnip { windows });
